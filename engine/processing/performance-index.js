@@ -1,6 +1,6 @@
-import { openConnection, closeConnection } from "../database/util.js";
+import { openConnection, closeConnection } from "../engine/database/util.js";
 import { Game, Performance } from "../models/index.js";
-import { client } from "../elasticsearch/client.js";
+import { client } from "../engine/elasticsearch/client.js";
 
 const transformPerformance = (performance, games) => {
   const gameDate = new Date(+performance.id.split("-")[0]);
