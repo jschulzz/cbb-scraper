@@ -1,0 +1,165 @@
+generator client {
+    provider = "prisma-client-js"
+    output   = "../generated/prisma"
+}
+
+datasource db {
+    provider = "postgresql"
+    url      = env("DATABASE_URL")
+}
+
+model Team {
+    id         String    @id
+    name       String
+    year       Int
+    link       String?
+    scraped    DateTime?
+    conference String?
+    logo_url   String?
+    mascot     String?
+
+    // Seasonal Totals / Averages
+    wins                 Int    @default(0)
+    losses               Int    @default(0)
+    strength_of_schedule Float?
+    offensive_rating     Float?
+    defensive_rating     Float?
+    points_allowed       Float?
+
+    // Expanded Stats
+    field_goal_attempts   Int @default(0)
+    field_goals_made      Int @default(0)
+    two_point_attempts    Int @default(0)
+    two_point_makes       Int @default(0)
+    three_point_attempts  Int @default(0)
+    three_point_makes     Int @default(0)
+    free_throws_attempted Int @default(0)
+    free_throw_makes      Int @default(0)
+    offensive_rebounds    Int @default(0)
+    defensive_rebounds    Int @default(0)
+    total_rebounds        Int @default(0)
+    assists               Int @default(0)
+    steals                Int @default(0)
+    blocks                Int @default(0)
+    turnovers             Int @default(0)
+    personal_fouls        Int @default(0)
+    points                Int @default(0)
+
+    // Relations
+    players             Player[]
+    player_performances Performance[]
+    team_performances   TeamPerformance[]
+
+    // Explicit Game Relations
+    home_games Game[] @relation("HomeTeam")
+    away_games Game[] @relation("AwayTeam")
+}
+
+model Player {
+    id      String @id
+    name    String
+    team_id String
+    team    Team   @relation(fields: [team_id], references: [id])
+
+    // Expanded Stats
+    field_goal_attempts   Int @default(0)
+    field_goals_made      Int @default(0)
+    two_point_attempts    Int @default(0)
+    two_point_makes       Int @default(0)
+    three_point_attempts  Int @default(0)
+    three_point_makes     Int @default(0)
+    free_throws_attempted Int @default(0)
+    free_throw_makes      Int @default(0)
+    offensive_rebounds    Int @default(0)
+    defensive_rebounds    Int @default(0)
+    total_rebounds        Int @default(0)
+    assists               Int @default(0)
+    steals                Int @default(0)
+    blocks                Int @default(0)
+    turnovers             Int @default(0)
+    personal_fouls        Int @default(0)
+    points                Int @default(0)
+
+    performances Performance[]
+}
+
+model Performance {
+    id          String  @id
+    player_id   String
+    team_id     String
+    opponent_id String
+    minutes     Int?
+    started     Boolean @default(false)
+
+    player Player @relation(fields: [player_id], references: [id])
+    team   Team   @relation(fields: [team_id], references: [id])
+
+    // Expanded Stats
+    field_goal_attempts   Int @default(0)
+    field_goals_made      Int @default(0)
+    two_point_attempts    Int @default(0)
+    two_point_makes       Int @default(0)
+    three_point_attempts  Int @default(0)
+    three_point_makes     Int @default(0)
+    free_throws_attempted Int @default(0)
+    free_throw_makes      Int @default(0)
+    offensive_rebounds    Int @default(0)
+    defensive_rebounds    Int @default(0)
+    total_rebounds        Int @default(0)
+    assists               Int @default(0)
+    steals                Int @default(0)
+    blocks                Int @default(0)
+    turnovers             Int @default(0)
+    personal_fouls        Int @default(0)
+    points                Int @default(0)
+
+    game_id String?
+    game    Game?   @relation(fields: [game_id], references: [id])
+}
+
+model Game {
+    id      String    @id
+    link    String?
+    date    DateTime?
+    scraped DateTime?
+
+    // Explicit Team Relations
+    home_team_id String
+    away_team_id String
+    home_team    Team   @relation("HomeTeam", fields: [home_team_id], references: [id])
+    away_team    Team   @relation("AwayTeam", fields: [away_team_id], references: [id])
+
+    // Results/Stats relations
+    team_performances   TeamPerformance[]
+    player_performances Performance[]
+}
+
+model TeamPerformance {
+    id      String  @id @default(cuid())
+    game_id String
+    team_id String
+    win     Boolean
+    home    Boolean
+
+    game Game @relation(fields: [game_id], references: [id])
+    team Team @relation(fields: [team_id], references: [id])
+
+    // Expanded Stats
+    field_goal_attempts   Int @default(0)
+    field_goals_made      Int @default(0)
+    two_point_attempts    Int @default(0)
+    two_point_makes       Int @default(0)
+    three_point_attempts  Int @default(0)
+    three_point_makes     Int @default(0)
+    free_throws_attempted Int @default(0)
+    free_throw_makes      Int @default(0)
+    offensive_rebounds    Int @default(0)
+    defensive_rebounds    Int @default(0)
+    total_rebounds        Int @default(0)
+    assists               Int @default(0)
+    steals                Int @default(0)
+    blocks                Int @default(0)
+    turnovers             Int @default(0)
+    personal_fouls        Int @default(0)
+    points                Int @default(0)
+}

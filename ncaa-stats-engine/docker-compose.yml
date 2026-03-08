@@ -1,0 +1,24 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: ncaa_postgres
+    restart: always
+    environment:
+      POSTGRES_USER: bracket_user
+      POSTGRES_PASSWORD: bracket_pass
+      POSTGRES_DB: ncaa_stats
+    ports:
+      - "5432:5432"
+    volumes:
+      # This is your "Persistent Memory"
+      # Data lives in a folder on your computer, NOT inside the container
+      - ./postgres_data:/var/lib/postgresql/data
+
+  adminer:
+    image: adminer
+    container_name: ncaa_adminer
+    restart: always
+    ports:
+      - "8080:8080"
+    depends_on:
+      - db
