@@ -46,3 +46,4 @@ yarn-error.log*
 .idea
 postgres_data
 generated
+scraper_user_data

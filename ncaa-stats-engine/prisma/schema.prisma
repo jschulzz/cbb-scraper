@@ -47,7 +47,7 @@ model Team {
 
     // Relations
     players             Player[]
-    player_performances Performance[]
+    player_performances PlayerPerformance[]
     team_performances   TeamPerformance[]
 
     // Explicit Game Relations
@@ -56,10 +56,12 @@ model Team {
 }
 
 model Player {
-    id      String @id
-    name    String
+    id   String @id
+    name String
+
     team_id String
-    team    Team   @relation(fields: [team_id], references: [id])
+
+    team Team @relation(fields: [team_id], references: [id])
 
     // Expanded Stats
     field_goal_attempts   Int @default(0)
@@ -80,41 +82,41 @@ model Player {
     personal_fouls        Int @default(0)
     points                Int @default(0)
 
-    performances Performance[]
+    playerPerformances PlayerPerformance[]
 }
 
-model Performance {
-    id          String  @id
-    player_id   String
-    team_id     String
-    opponent_id String
-    minutes     Int?
-    started     Boolean @default(false)
+model PlayerPerformance {
+    id      String  @id
+    minutes Int?
+    started Boolean @default(false)
+
+    player_id String
+    team_id   String
+    game_id   String
 
     player Player @relation(fields: [player_id], references: [id])
     team   Team   @relation(fields: [team_id], references: [id])
+    game   Game   @relation(fields: [game_id], references: [id])
 
     // Expanded Stats
-    field_goal_attempts   Int @default(0)
-    field_goals_made      Int @default(0)
-    two_point_attempts    Int @default(0)
-    two_point_makes       Int @default(0)
-    three_point_attempts  Int @default(0)
-    three_point_makes     Int @default(0)
-    free_throws_attempted Int @default(0)
-    free_throw_makes      Int @default(0)
-    offensive_rebounds    Int @default(0)
-    defensive_rebounds    Int @default(0)
-    total_rebounds        Int @default(0)
-    assists               Int @default(0)
-    steals                Int @default(0)
-    blocks                Int @default(0)
-    turnovers             Int @default(0)
-    personal_fouls        Int @default(0)
-    points                Int @default(0)
-
-    game_id String?
-    game    Game?   @relation(fields: [game_id], references: [id])
+    field_goal_attempts   Int     @default(0)
+    field_goals_made      Int     @default(0)
+    two_point_attempts    Int     @default(0)
+    two_point_makes       Int     @default(0)
+    three_point_attempts  Int     @default(0)
+    three_point_makes     Int     @default(0)
+    free_throws_attempted Int     @default(0)
+    free_throw_makes      Int     @default(0)
+    offensive_rebounds    Int     @default(0)
+    defensive_rebounds    Int     @default(0)
+    total_rebounds        Int     @default(0)
+    assists               Int     @default(0)
+    steals                Int     @default(0)
+    blocks                Int     @default(0)
+    turnovers             Int     @default(0)
+    personal_fouls        Int     @default(0)
+    points                Int     @default(0)
+    teamId                String?
 }
 
 model Game {
@@ -129,17 +131,17 @@ model Game {
     home_team    Team   @relation("HomeTeam", fields: [home_team_id], references: [id])
     away_team    Team   @relation("AwayTeam", fields: [away_team_id], references: [id])
 
-    // Results/Stats relations
-    team_performances   TeamPerformance[]
-    player_performances Performance[]
+    playerPerformances PlayerPerformance[]
+    teamPerformances   TeamPerformance[]
 }
 
 model TeamPerformance {
-    id      String  @id @default(cuid())
+    id   String  @id @default(cuid())
+    win  Boolean
+    home Boolean
+
     game_id String
     team_id String
-    win     Boolean
-    home    Boolean
 
     game Game @relation(fields: [game_id], references: [id])
     team Team @relation(fields: [team_id], references: [id])
@@ -162,4 +164,55 @@ model TeamPerformance {
     turnovers             Int @default(0)
     personal_fouls        Int @default(0)
     points                Int @default(0)
+}
+
+model ScrapeJob {
+    id         String     @id @default(cuid())
+    url        String     @unique
+    entityType EntityType // TEAM, PLAYER, or GAME
+    status     JobStatus  @default(PENDING)
+    priority   Int        @default(0)
+    retryCount Int        @default(0)
+
+    lastScraped DateTime?
+    error       String? // Store the error message if it fails
+
+    createdAt DateTime @default(now())
+    updatedAt DateTime @updatedAt
+
+    @@index([status, lastScraped]) // Makes finding "out of date" jobs instant
+}
+
+enum EntityType {
+    TEAM
+    PLAYER
+    GAME
+    SCOREBOARD
+}
+
+enum JobStatus {
+    PENDING
+    PROCESSING
+    COMPLETED
+    FAILED
+}
+
+model RawPage {
+    id         String   @id @default(cuid())
+    url        String   @unique
+    html       String // The full <html>...</html> string
+    scrapedAt  DateTime @default(now())
+    entityType String // "TEAM", "GAME", etc.
+
+    // Relation to the Job that created it
+    jobId String?
+}
+
+model ScrapeSnapshot {
+    id         String   @id @default(cuid())
+    timestamp  DateTime @default(now())
+    pending    Int
+    completed  Int
+    failed     Int
+    processing Int
 }
