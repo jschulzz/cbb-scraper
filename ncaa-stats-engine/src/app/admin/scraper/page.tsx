@@ -15,7 +15,9 @@ import {
 } from "recharts";
 
 export default function ScraperAdmin() {
-  const { data: history } = api.scraper.getHistory.useQuery();
+  const { data: history } = api.scraper.getHistory.useQuery(undefined, {
+    refetchInterval: 3000, // Refresh every 3 seconds for near real-time updates
+  });
   const { data: stats } = api.scraper.getStats.useQuery(undefined, {
     refetchInterval: 3000,
   });

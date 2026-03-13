@@ -3,7 +3,11 @@ import { db } from "../../src/server/db";
 import { mapWebStatsToPrisma } from "../mapper";
 import { scrapeStatRow } from "./utils";
 
-export const parseTeamPage = async (html: string, url: string) => {
+export const parseTeamPage = async (
+  html: string,
+  url: string,
+  scrapedAt: Date,
+) => {
   const $ = load(html);
 
   // Extracting IDs and Metadata
@@ -38,8 +42,9 @@ export const parseTeamPage = async (html: string, url: string) => {
       losses: parseInt(topStats["Record"]?.split("-")[1] ?? "0"),
       // Add Seasonal Totals from the footer of the per-game table
       ...mapWebStatsToPrisma(
-        scrapeStatRow($("#season-total_per_game tbody tr:nth-child(1)"), true),
+        scrapeStatRow($("#season-total_per_game tbody tr:nth-child(1)")),
       ),
+      scraped: scrapedAt,
     },
     create: {
       id: school_id,
@@ -57,7 +62,7 @@ export const parseTeamPage = async (html: string, url: string) => {
     const pId = $(row).find("td[data-stat=player]").attr("data-append-csv");
     if (!pId) continue;
 
-    const pStats = scrapeStatRow($(row), false); // Seasonal per-game stats
+    const pStats = scrapeStatRow($(row)); // Seasonal per-game stats
 
     await db.player.upsert({
       where: { id: pId },

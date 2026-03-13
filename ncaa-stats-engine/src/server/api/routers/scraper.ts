@@ -27,10 +27,11 @@ export const scraperRouter = createTRPCRouter({
     }),
 
   getHistory: publicProcedure.query(async ({ ctx }) => {
-    return await ctx.db.scrapeSnapshot.findMany({
-      orderBy: { timestamp: "asc" },
+    const data = await ctx.db.scrapeSnapshot.findMany({
+      orderBy: { timestamp: "desc" },
       take: 100, // Show the last 100 snapshots (roughly 8 hours of data)
     });
+    return data.reverse();
   }),
 
   getStats: publicProcedure.query(async ({ ctx }) => {

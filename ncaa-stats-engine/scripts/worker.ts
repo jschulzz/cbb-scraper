@@ -8,7 +8,7 @@ import type { Page } from "playwright";
 
 chromium.use(StealthPlugin());
 
-const SPEED = 5 * 1000; // 7 seconds between each job to be nice to the server
+const TIMEOUT = 4 * 1000; // 7 seconds between each job to be nice to the server
 // scripts/worker.ts (Add to your loop or a separate setInterval)
 async function takeSnapshot() {
   const counts = await db.scrapeJob.groupBy({
@@ -33,7 +33,7 @@ const MAX_RETRIES = 5;
 let page: Page;
 
 async function mainWorker() {
-  const browser = await chromium.launch({ headless: false });
+  //   const browser = await chromium.launch({ headless: false });
   const context = await chromium.launchPersistentContext(
     "./scraper_user_data",
     {
@@ -50,18 +50,18 @@ async function mainWorker() {
           { status: "PENDING" },
           {
             status: "FAILED",
-            retryCount: { lt: MAX_RETRIES },
+            // retryCount: { lt: MAX_RETRIES },
           },
           // Recovery: Grab jobs stuck in 'PROCESSING' for more than 30 mins
           {
             status: "PROCESSING",
-            updatedAt: { lt: new Date(Date.now() - 30 * 60 * 1000) },
+            // updatedAt: { lt: new Date(Date.now() - 30 * 60 * 1000) },
           },
         ],
       },
       orderBy: [
         // 1. Always do Scoreboards/Seeds first so the queue can grow
-        { priority: "desc" },
+        { priority: "asc" },
 
         // 2. Prioritize Pending over Failed (stops the infinite retry loop)
         { status: "desc" }, // 'PENDING' comes after 'FAILED' alphabetically, hence 'desc'
@@ -75,7 +75,7 @@ async function mainWorker() {
     });
 
     if (!job) {
-      await new Promise((r) => setTimeout(r, 5000));
+      await new Promise((r) => setTimeout(r, 1000));
       continue;
     }
 
@@ -87,12 +87,28 @@ async function mainWorker() {
 
       // 1. Check Cache first
       let rawPage = await db.rawPage.findUnique({ where: { url: job.url } });
+      console.log(
+        "Found RAW Page:",
+        !!rawPage,
+        "Expired:",
+        rawPage ? isExpired(rawPage.scrapedAt, rawPage.entityType) : "N/A",
+      );
 
-      if (!rawPage || isExpired(rawPage.scrapedAt)) {
+      if (!rawPage || isExpired(rawPage.scrapedAt, rawPage.entityType)) {
         console.log(`[Network] Fetching: ${job.url}`);
-        page = await context.newPage();
-        await page.goto(job.url, { timeout: SPEED });
-        const html = await page.content();
+        // page = await context.newPage();
+        // await page.goto(job.url, {
+        //   timeout: TIMEOUT,
+        //   waitUntil: "networkidle",
+        // });
+        // const html = await page.content();
+        const response = await fetch(job.url, {
+          // headers: {
+          //   "User-Agent":
+          //     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
+          // },
+        });
+        const html = await response.text();
 
         if (
           html.includes(
@@ -100,7 +116,7 @@ async function mainWorker() {
           )
         ) {
           console.error("Blocked by Cloudflare on URL:", job.url);
-          await page.close();
+          // await page.close();
 
           throw new Error("Blocked by Cloudflare");
         }
@@ -111,14 +127,15 @@ async function mainWorker() {
           create: { url: job.url, html, entityType: job.entityType },
         });
 
-        await page.close();
+        // await page.close();
         // THE 10 SECOND RULE
-        await new Promise((r) => setTimeout(r, SPEED));
+        await new Promise((r) => setTimeout(r, TIMEOUT));
       }
 
       // 2. Parse from Raw HTML (No network hits here)
       if (job.entityType === "GAME") await parseGamePage(rawPage.html, job.url);
-      if (job.entityType === "TEAM") await parseTeamPage(rawPage.html, job.url);
+      if (job.entityType === "TEAM")
+        await parseTeamPage(rawPage.html, job.url, rawPage.scrapedAt);
       if (job.entityType === "SCOREBOARD")
         await parseScoreboardPage(rawPage.html, job.url);
 
@@ -141,12 +158,18 @@ async function mainWorker() {
           retryCount: { increment: 1 }, // Stop the loop eventually
         },
       });
-      await page.close();
+      // await page.close();
     }
   }
 }
-function isExpired(scrapedAt: Date): boolean {
-  const EXPIRATION_MS = 1000 * 60 * 60; // 1 hour
+function isExpired(scrapedAt: Date, type: string): boolean {
+  const EXPIRATION_MS = 1000 * 60 * 60 * 48; // 48 hours
+  if (type === "GAME") {
+    return false;
+  }
+  if (type === "SCOREBOARD") {
+    return false;
+  }
   return Date.now() - scrapedAt.getTime() > EXPIRATION_MS;
 }
 mainWorker();

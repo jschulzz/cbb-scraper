@@ -5,6 +5,7 @@ import { mapWebStatsToPrisma } from "../mapper";
 import { scrapeStatRow } from "./utils";
 
 export const parseGamePage = async (html: string, url: string) => {
+  console.log(`Parsing game page: ${url}`);
   const $ = load(html);
   const dateStr = $("h1").text().trim().split("Score (Men),")[1]?.trim();
   const gameDate = dateStr ? new Date(dateStr) : new Date();
@@ -56,13 +57,27 @@ export const parseGamePage = async (html: string, url: string) => {
   });
 
   for (const teamId of teamIds) {
+    console.log(`Processing team: ${teamId} (Home: ${teamId === homeTeamId})`);
     const isHome = teamId === homeTeamId;
     const box = $(`table#box-score-basic-${teamId}`);
 
     // Scrape Team Stats
-    const rawTeamStats = scrapeStatRow($(box).find("tfoot tr"), true);
-    await db.teamPerformance.create({
-      data: {
+    const rawTeamStats = scrapeStatRow($(box).find("tfoot tr"));
+    await db.teamPerformance.upsert({
+      where: {
+        game_id_team_id: {
+          game_id: game.id,
+          team_id: teamId,
+        },
+      },
+      create: {
+        game_id: game.id,
+        team_id: teamId,
+        home: isHome,
+        win: false, // Updated later
+        ...mapWebStatsToPrisma(rawTeamStats),
+      },
+      update: {
         game_id: game.id,
         team_id: teamId,
         home: isHome,
@@ -88,10 +103,23 @@ export const parseGamePage = async (html: string, url: string) => {
         },
       });
 
-      const pStats = scrapeStatRow($(el), true);
+      const pStats = scrapeStatRow($(el));
+      console.log(pStats);
       await db.playerPerformance.upsert({
-        where: { id: `${game.id}-${pId}` },
-        update: {},
+        where: {
+          game_id_player_id: {
+            game_id: game.id,
+            player_id: pId,
+          },
+        },
+        update: {
+          id: `${game.id}-${pId}`,
+          game_id: game.id,
+          player_id: pId,
+          team_id: teamId,
+          started: idx <= 4,
+          ...mapWebStatsToPrisma(pStats),
+        },
         create: {
           id: `${game.id}-${pId}`,
           game_id: game.id,
@@ -103,4 +131,23 @@ export const parseGamePage = async (html: string, url: string) => {
       });
     }
   }
+  const performances = await db.teamPerformance.findMany({
+    where: {
+      game_id: game.id,
+    },
+  });
+  const winnerId = performances.find(
+    (p) => p.points === Math.max(...performances.map((p) => p.points)),
+  )?.team_id;
+  await db.teamPerformance.update({
+    where: {
+      game_id_team_id: {
+        game_id: game.id,
+        team_id: winnerId as string,
+      },
+    },
+    data: {
+      win: true,
+    },
+  });
 };

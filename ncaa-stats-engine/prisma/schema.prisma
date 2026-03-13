@@ -86,7 +86,7 @@ model Player {
 }
 
 model PlayerPerformance {
-    id      String  @id
+    id      String
     minutes Int?
     started Boolean @default(false)
 
@@ -117,6 +117,8 @@ model PlayerPerformance {
     personal_fouls        Int     @default(0)
     points                Int     @default(0)
     teamId                String?
+
+    @@id([game_id, player_id])
 }
 
 model Game {
@@ -136,7 +138,6 @@ model Game {
 }
 
 model TeamPerformance {
-    id   String  @id @default(cuid())
     win  Boolean
     home Boolean
 
@@ -164,6 +165,9 @@ model TeamPerformance {
     turnovers             Int @default(0)
     personal_fouls        Int @default(0)
     points                Int @default(0)
+    minutes               Int @default(0)
+
+    @@id([game_id, team_id])
 }
 
 model ScrapeJob {
